@@ -85,11 +85,6 @@ define(['N/log', './../BUNDLES/SS_MODULE_min', 'N/record', 'N/runtime'],
                 } else if (remove === 0) {
                     ifRec.save();
                 }
-
-
-                
-
-
             }
         };
 
