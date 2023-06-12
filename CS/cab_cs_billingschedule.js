@@ -197,7 +197,7 @@ define(['N/log', 'N/record', 'N/currentRecord'],
                     details: billamount
                 });
             }
-            
+
 
             if (billingschedule) {
                 var cId = scriptContext.currentRecord.id;
@@ -205,60 +205,61 @@ define(['N/log', 'N/record', 'N/currentRecord'],
                     title: "cId:",
                     details: cId
                 });
-
-                // PER RECUPERARE I DATI CHE MI SERVONO SONO COSTRETTO A CARICARE LO STESSO RECORD CHE STO ANALIZZANDO.
-                var cRec = record.load({ type: 'salesorder', id: cId });
-                log.debug({
-                    title: "cRec:",
-                    details: cRec
-                });
-
-                var nScheduleLines = cRec.getLineCount({
-                    sublistId: 'billingschedule'
-                });
-                log.debug({
-                    title: "nScheduleLines:",
-                    details: nScheduleLines
-                });
-
-                var stRate = '';
-                for (var i = 0; i < nScheduleLines; i++) {
-                    var billdate = cRec.getSublistValue({
-                        sublistId: 'billingschedule',
-                        fieldId: 'billdate',
-                        line: i
+                if (cId) {
+                    // PER RECUPERARE I DATI CHE MI SERVONO SONO COSTRETTO A CARICARE LO STESSO RECORD CHE STO ANALIZZANDO.
+                    var cRec = record.load({ type: 'salesorder', id: cId });
+                    log.debug({
+                        title: "cRec:",
+                        details: cRec
                     });
-                    var billamount = cRec.getSublistValue({
-                        sublistId: 'billingschedule',
-                        fieldId: 'billamount',
-                        line: i
-                    });
-                    var dateBill = new Date(billdate).toLocaleDateString("en-US"); // Serve a dare il formato della data in forma anglosassone
-                    stRate += EuropeoAnglosassone(dateBill) + '---';
-                    stRate += ((i !== nScheduleLines - 1) ? billamount.toString().replace('.', ',') + ';;;' : billamount.toString().replace('.', ','));
-                }
-                // Rimuovo l'ultimo 
-                // stRate = stRate.substring(0,stRate.length-3);
-                /*
-                            var billamount = cRec.getSublistValue({
-                                sublistId: 'billingschedule',
-                                fieldId: 'billamount',
-                                line: 1
-                            })
-                            log.debug({
-                                title: "billamount:",
-                                details: billamount
-                            });
-                */
 
-                // PER SETTARE I VALORI DEL RECORD CHE STO ANALIZZANDO DEVO USARE I PARAMETRI PASSATI DALLA FUNZIONE DELLO SCRIPT
-                // NON DEVO USARE IL RECORD PRECARICATO cRec
-                currentRecord.setValue({
-                    fieldId: 'custbodyxxns_invoice_plan_text',
-                    value: stRate,
-                    ignoreFieldChange: true,
-                    forceSyncSourcing: true
-                });
+                    var nScheduleLines = cRec.getLineCount({
+                        sublistId: 'billingschedule'
+                    });
+                    log.debug({
+                        title: "nScheduleLines:",
+                        details: nScheduleLines
+                    });
+
+                    var stRate = '';
+                    for (var i = 0; i < nScheduleLines; i++) {
+                        var billdate = cRec.getSublistValue({
+                            sublistId: 'billingschedule',
+                            fieldId: 'billdate',
+                            line: i
+                        });
+                        var billamount = cRec.getSublistValue({
+                            sublistId: 'billingschedule',
+                            fieldId: 'billamount',
+                            line: i
+                        });
+                        var dateBill = new Date(billdate).toLocaleDateString("en-US"); // Serve a dare il formato della data in forma anglosassone
+                        stRate += EuropeoAnglosassone(dateBill) + '---';
+                        stRate += ((i !== nScheduleLines - 1) ? billamount.toString().replace('.', ',') + ';;;' : billamount.toString().replace('.', ','));
+                    }
+                    // Rimuovo l'ultimo 
+                    // stRate = stRate.substring(0,stRate.length-3);
+                    /*
+                                var billamount = cRec.getSublistValue({
+                                    sublistId: 'billingschedule',
+                                    fieldId: 'billamount',
+                                    line: 1
+                                })
+                                log.debug({
+                                    title: "billamount:",
+                                    details: billamount
+                                });
+                    */
+
+                    // PER SETTARE I VALORI DEL RECORD CHE STO ANALIZZANDO DEVO USARE I PARAMETRI PASSATI DALLA FUNZIONE DELLO SCRIPT
+                    // NON DEVO USARE IL RECORD PRECARICATO cRec
+                    currentRecord.setValue({
+                        fieldId: 'custbodyxxns_invoice_plan_text',
+                        value: stRate,
+                        ignoreFieldChange: true,
+                        forceSyncSourcing: true
+                    });
+                } // End IF id record
             } else {
                 currentRecord.setValue({
                     fieldId: 'custbodyxxns_invoice_plan_text',
