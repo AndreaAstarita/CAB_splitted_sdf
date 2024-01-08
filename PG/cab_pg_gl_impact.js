@@ -252,6 +252,14 @@ function customizeGlImpact(transactionRecord, standardLines, customLines, book) 
             */
         }
     } // fine caso B
+    // CASO C: Se csegxxns_cab_chan = Wholesale - NON FINITO!!!!
+    else if(channel === '3'){
+        if (zone === '1') {
+            var contiVecchi = [736, 730];
+            var contiNuovi = [730, 722];
+            
+        }
+    }
     correzioneGL(contiVecchi, contiNuovi); // ESECUZIONE EFFETTIVA
     // LISTA CAMPI DEL GL IMPACT: 
     /*
