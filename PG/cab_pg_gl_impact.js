@@ -252,13 +252,31 @@ function customizeGlImpact(transactionRecord, standardLines, customLines, book) 
             */
         }
     } // fine caso B
-    // CASO C: Se csegxxns_cab_chan = Wholesale - NON FINITO!!!!
+    // CASO C: Se csegxxns_cab_chan = Wholesale
     else if(channel === '3'){
         if (zone === '1') {
-            var contiVecchi = [736, 730];
-            var contiNuovi = [730, 722];
+            var contiVecchi = [730,736];
+            var contiNuovi = [969,972];
             
         }
+        else if (zone === '2') {
+            var contiVecchi = [730,736];
+            var contiNuovi = [970,973];
+            
+        }
+        else if (zone === '3') {
+            var contiVecchi = [730,736];
+            var contiNuovi = [971,974];
+            
+        }
+    }
+    // CASO D: Se csegxxns_cab_chan = Edicole
+    else if(channel === '4'){
+        // In questo caso il conto è lo stesso a prescindere dalla MARKET ZONE
+            var contiVecchi = [736];
+            var contiNuovi = [968];
+            
+        
     }
     correzioneGL(contiVecchi, contiNuovi); // ESECUZIONE EFFETTIVA
     // LISTA CAMPI DEL GL IMPACT: 
