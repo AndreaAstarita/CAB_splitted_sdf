@@ -1,0 +1,433 @@
+/**
+ * @NApiVersion 2.1
+ * @NScriptType Restlet
+ */
+define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
+    /**
+ * @param{https} https
+ * @param{log} log
+ * @param{search} search
+ */
+    (https, log, search, record, ERR) => {
+        /**
+         * Defines the function that is executed when a GET request is sent to a RESTlet.
+         * @param {Object} requestParams - Parameters from HTTP request URL; parameters passed as an Object (for all supported
+         *     content types)
+         * @returns {string | Object} HTTP response body; returns a string when request Content-Type is 'text/plain'; returns an
+         *     Object when request Content-Type is 'application/json' or 'application/xml'
+         * @since 2015.2
+         */
+
+
+
+
+
+        /**
+         * Defines the function that is executed when a POST request is sent to a RESTlet.
+         * @param {string | Object} requestBody - The HTTP request body; request body is passed as a string when request
+         *     Content-Type is 'text/plain' or parsed into an Object when request Content-Type is 'application/json' (in which case
+         *     the body must be a valid JSON)
+         * @returns {string | Object} HTTP response body; returns a string when request Content-Type is 'text/plain'; returns an
+         *     Object when request Content-Type is 'application/json' or 'application/xml'
+         * @since 2015.2
+         */
+        function manageError(etichetta, jsonPayload, payload_log) {
+
+            //var response = [];
+            var errorState = false
+            if (!(etichetta in jsonPayload)) {
+                errorState = true;
+            }
+            else {
+                if (jsonPayload[etichetta] == "") {
+                    errorState = true;
+                }
+            }
+            if (errorState) {
+                log.error("Non è presente o non è valorato " + etichetta + " id nel payload", jsonPayload);
+                var data = {}
+                data["externalid"] = "";
+                data["internalid"] = "";
+                data["error"] = {
+                    "titolo": "Non è presente o non è valorato " + etichetta + " id nel payload",
+                    "descrizione": jsonPayload
+                }
+                //response.push(data)
+
+                payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
+                payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+
+                //LOG Manage
+                var logRecord = record.create({
+                    type: "customrecord_xxns_retti_trasfe_log",
+                    isDynamic: true,
+                })
+
+                for (const [key, value] of Object.entries(payload_log)) {
+                    logRecord.setValue({
+                        fieldId: key,
+                        value: value
+                    })
+                }
+                var logId = logRecord.save();
+
+                var resp = ERR.create({
+                    name: 400,
+                    message: data["error"]["titolo"],
+                    notifyOff: true
+                })
+                throw resp.cause
+            }
+        }
+        var recordLog = ""//inserire record di log
+        const post = (requestBody) => {
+
+            log.debug("requestBody", requestBody);
+
+
+            var inventory = requestBody
+
+            //log.debug("inventory", inventory);
+
+            var response = []
+
+            log.debug("inventory", inventory);
+
+            var payload_log = {
+                "custrecord_xxns_payload_rett_trasfe": JSON.stringify(inventory),
+            }
+
+            //var errorState = false;
+
+            var responseError = manageError("transaction_type", inventory, payload_log)
+
+            var transaction_type = 'IT';
+            payload_log["custrecord_xxns_trans_type_rett_trasfe"] = transaction_type;
+
+            responseError = manageError("externalid", inventory, payload_log)
+
+            var externalId = inventory["externalid"]
+            payload_log["custrecord_xxns_externalid_rett_transfe"] = externalId;
+
+            var responseError = manageError("subsidiary", inventory, payload_log)
+
+
+            var responseError = manageError("trandate", inventory, payload_log)
+
+
+            if (transaction_type == "IA") {
+                responseError = manageError("custbody_atlas_mfg_std_adjust_reason", inventory, payload_log)
+
+                responseError = manageError("adjlocation", inventory, payload_log)
+
+            }
+
+            if (transaction_type == "IT") {
+                responseError = manageError("transferlocation", inventory, payload_log)
+
+            }
+
+            // responseError = manageError("tranid", inventory, payload_log)
+            // if (responseError.length > 0) {
+            //     return JSON.stringify(responseError)
+            // }
+            // var tranid = inventory["tranid"]
+
+
+
+            //creaiamo un item fulfillments
+            try {
+
+                //payload_log["custrecord_sales_order_associato"] = ""
+
+                if (transaction_type == "IA") {
+
+                    var objRecord = record.create({
+                        type: record.Type.INVENTORY_ADJUSTMENT,
+                        isDynamic: true
+                    });
+                }
+                else if (transaction_type == "IT") {
+                    var objRecord = record.create({
+                        type: record.Type.INVENTORY_TRANSFER,
+                        isDynamic: true
+                    });
+                }
+                else {
+                    var etichetta = "transaction_type"
+                    log.error("Non è gestito questo valore per il campo " + etichetta + " gestiti IA e IT", inventory);
+                    var data = {}
+                    data["externalid"] = "";
+                    data["internalid"] = "";
+                    data["error"] = {
+                        "titolo": "Non è gestito questo valore per il campo " + etichetta + " gestiti IA e IT",
+                        "descrizione": inventory
+                    }
+                    responseError.push(data)
+
+                    payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
+                    payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+
+                    //LOG Manage
+                    var logRecord = record.create({
+                        type: "customrecord_xxns_retti_trasfe_log",
+                        isDynamic: true,
+                    })
+
+                    for (const [key, value] of Object.entries(payload_log)) {
+                        logRecord.setValue({
+                            fieldId: key,
+                            value: value
+                        })
+                    }
+                    var logId = logRecord.save();
+                    return JSON.stringify(responseError)
+                }
+
+                var campiLineaNonGestiti = ["line", "unitcost", "memo"]
+                var campiTestataNonGestiti = ["transaction_type", "adjlocation", "custbody_atlas_mfg_std_adjust_reason"]
+                if (transaction_type == "IA") {
+                    campiLineaNonGestiti = ["line"]
+                    campiTestataNonGestiti = ["transaction_type", "transferlocation", "location"]
+
+                    inventory["inventory"].forEach(function (item) {
+                        item.location = inventory.adjlocation;
+                    });
+
+                    //aggiunta account
+                    var ss = search.load({
+                        id: "customsearch_adj_reason"//'customsearchacconto'
+                    });
+                    var newFilterExpression = ss.filterExpression;
+                    if (newFilterExpression.length !== 0) {
+                        newFilterExpression.push('and');
+                    }
+                    newFilterExpression.push(["internalid", 'is', inventory.custbody_atlas_mfg_std_adjust_reason]);
+                    ss.filterExpression = newFilterExpression; //set new filters
+
+                    var account = ""
+                    ss.run().each(function (r) {
+                        //log.debug("r", r);
+                        account = r.getValue({
+                            name: "custrecord_atlas_mfg_gl_account",
+                        })
+                        //log.debug("account", account);
+                        return true;
+                    });
+
+                    if (account == "") {
+                        var etichetta = "Account"
+                        log.error("Non è stato estratto nessun Account dalla reason fornita", inventory);
+                        var data = {}
+                        data["externalid"] = "";
+                        data["internalid"] = "";
+                        data["error"] = {
+                            "titolo": "Non è stato estratto nessun Account dalla reason fornita",
+                            "descrizione": inventory
+                        }
+                        responseError.push(data)
+
+                        payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
+                        payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+
+                        //LOG Manage
+                        var logRecord = record.create({
+                            type: "customrecord_xxns_retti_trasfe_log",
+                            isDynamic: true,
+                        })
+
+                        for (const [key, value] of Object.entries(payload_log)) {
+                            logRecord.setValue({
+                                fieldId: key,
+                                value: value
+                            })
+                        }
+                        var logId = logRecord.save();
+                        return JSON.stringify(responseError)
+                    }
+                    else {
+                        inventory["account"] = account;
+                    }
+
+                    //TODO: inserire il campo account da custbody_atlas_mfg_std_adjust_reason
+                }
+
+                //array contenete le linee inviate nel payload
+                for (const [key, value] of Object.entries(inventory)) {
+
+                    if (campiTestataNonGestiti.includes(key)) {
+                        continue
+                    }
+
+                    if ((typeof value) == "object" && (value != null)) {
+                        for (var z = 0; z < value.length; z++) {
+
+                            var line = objRecord.selectNewLine({
+                                sublistId: "inventory"
+                            });
+
+
+                            for (const [k, v] of Object.entries(value[z])) {
+                                if (k == "unitcost") {
+                                    if ((v == "") || (v == null)) {
+                                        continue
+                                    }
+                                }
+                                // log.debug("k", k)
+                                // log.debug("v", v)
+                                if (campiLineaNonGestiti.includes(k)) {
+                                    continue
+                                }
+
+                                objRecord.setCurrentSublistValue({
+                                    sublistId: key,
+                                    fieldId: k,
+                                    value: v,
+                                    // ignoreFieldChange: true
+                                });
+                            }
+
+                            objRecord.commitLine({
+                                sublistId: key
+                            });
+                        }
+
+                    }
+                    else if (key == "trandate") {
+                        var parts = value.split('/');
+                        var newDate = new Date(parts[2], parts[1] - 1, parts[0]);
+
+                        objRecord.setValue({
+                            fieldId: key,
+                            value: newDate
+                        });
+                    }
+                    else {
+
+                        var chiave = key;
+                        var valore = value;
+
+                        objRecord.setValue({
+                            fieldId: chiave,
+                            value: valore
+                        });
+                        log.debug("settato campo di testata: " + chiave, valore)
+                    }
+                    //log.debug("value", value);
+                }
+
+
+
+
+
+                //log.debug("proviamo a salvare")
+                var id = objRecord.save({});
+                log.debug("id invAdj o id invTransfer: ", id);
+
+                payload_log["custrecord_xxns_internalid_rett_transfe"] = id
+
+                var data = {}
+                data["externalid"] = externalId;
+                data["internalid"] = id;
+                data["error"] = {
+                    "titolo": "",
+                    "descrizione": ""
+                }
+
+                response.push(data);
+
+                //aggiorniamo il log
+                //log.debug("log creato", logId)
+            }
+            catch (e) {
+
+                var data = {}
+                var messageErr = ""
+                data["externalid"] = externalId;
+                data["internalid"] = "";
+
+
+                if (e.message) {
+                    log.error("error", e.message)
+                    data["error"] = {
+                        "titolo": e.message,
+                        "descrizione": e
+                    }
+                    messageErr = e.message
+                }
+                else {
+                    log.error("error", e)
+                    data["error"] = {
+                        "titolo": "",
+                        "descrizione": e
+
+                    }
+                    messageErr = e;
+                }
+
+                payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
+                payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+
+                response.push(data)
+
+                var logRecord = record.create({
+                    type: "customrecord_xxns_ricezione_rcliente_log",
+                    isDynamic: true,
+                })
+
+                for (const [key, value] of Object.entries(payload_log)) {
+                    logRecord.setValue({
+                        fieldId: key,
+                        value: value
+                    })
+                }
+                var logId = logRecord.save();
+
+                log.debug("payload_log", payload_log)
+                log.debug("response", response)
+
+                var resp = ERR.create({
+                    name: 400,
+                    message: messageErr,
+                    notifyOff: true
+                })
+                throw resp.cause
+            }
+            var logRecord = record.create({
+                type: "customrecord_xxns_retti_trasfe_log",
+                isDynamic: true,
+            })
+
+            for (const [key, value] of Object.entries(payload_log)) {
+                logRecord.setValue({
+                    fieldId: key,
+                    value: value
+                })
+            }
+            var logId = logRecord.save();
+
+
+            //esempio ritorno:
+            // var res = {
+            //     "risultato": [
+            //         {
+            //             "externalid": "132",
+            //             "internalid": 2430,
+            //             "error": {
+            //                 "titolo": "",
+            //                 "descrizione": ""
+
+            //             }
+            //         },
+            //     ]
+
+            // }
+
+            log.debug("payload_log", payload_log)
+            log.debug("response", response)
+            return JSON.stringify(response)
+        }
+
+        return { post }
+
+    });
