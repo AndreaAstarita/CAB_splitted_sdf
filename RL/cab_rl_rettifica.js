@@ -212,13 +212,13 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                     inventory["inventory"].forEach(function (item) {
                         item.location = inventory["adjustment_location"];
                     });
-                    */
+                    
    
                         inventory["account"] = "603";
                         inventory["subsidiary"] = "2";
                         inventory["adjlocation"] = "2";
 
-
+                    */
                     //TODO: inserire il campo account da custbody_atlas_mfg_std_adjust_reason
                 }
 
@@ -229,23 +229,123 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                         continue
                     }
                     
-                     objRecord.setValue({
+                        var subsidiary ="";
+                        //recupero subsidiary
+                        var ss = search.load({
+                                id: "customsearchxxns_subsidiary_id" //Subsidiary ID
+                            });
+
+                        var filtri = [];
+                        var f1 = search.createFilter({
+                                name: 'name', 
+                                operator: search.Operator.IS,
+                                values: "Parent Company : Cabana Srl"
+                            });
+                            filtri.push(f1);
+                            ss.filters = ss.filters.concat(filtri);
+
+                            ss.run().each(function (r) {
+                                 //log.debug("r", r);
+                                 subsidiary = r.getValue({
+                                 name: "internalid",
+                                })
+                            log.debug("subsidiary", subsidiary);
+                            return true;
+                            });
+
+                        objRecord.setValue({
                                     fieldId: 'subsidiary',
-                                    value: inventory["subsidiary"],
+                                    value: subsidiary,
                                     // ignoreFieldChange: true
                                 });
 
-                     objRecord.setValue({
-                                    fieldId: 'adjlocation',
-                                    value: inventory["adjlocation"],
-                                    // ignoreFieldChange: true
-                                });
+                        var account ="";
+                        //recupero account
+                        var ss = search.load({
+                                id: "customsearchxxns_account_id" //Adjustment Reason ID
+                            });
+
+                        var filtri = [];
+                        var f1 = search.createFilter({
+                                name: 'name', 
+                                operator: search.Operator.IS,
+                                values: "VARIAZ.RIM.FINALI E COSTRUZIONI INTERNE : RIMANENZE FINALI : Rimanenze finali di merci" //"603"
+                            });
+                            filtri.push(f1);
+                            ss.filters = ss.filters.concat(filtri);
+
+                            ss.run().each(function (r) {
+                                 //log.debug("r", r);
+                                 account = r.getValue({
+                                 name: "internalid",
+                                })
+                            log.debug("account", account);
+                            return true;
+                            });
                     objRecord.setValue({
                                     fieldId: 'account',
-                                    value: inventory["account"],
+                                    value: account,
                                     // ignoreFieldChange: true
                                 });
-                    
+                    if(key === 'adjustment_reason' && value != null){
+                        var reason ="";
+                        //recupero reason
+                        var ss = search.load({
+                                id: "customsearchxxns_adjustment_reason_id" //Adjustment Reason ID
+                            });
+
+                        var filtri = [];
+                        var f1 = search.createFilter({
+                                name: 'name', //Adjustment Reason ID
+                                operator: search.Operator.IS,
+                                values: value
+                            });
+                            filtri.push(f1);
+                            ss.filters = ss.filters.concat(filtri);
+
+                            ss.run().each(function (r) {
+                                 //log.debug("r", r);
+                                 reason = r.getValue({
+                                 name: "internalid",
+                                })
+                            log.debug("reason", reason);
+                            return true;
+                            });
+                        objRecord.setValue({
+                                fieldId: 'custbody_atlas_mfg_std_adjust_reason',
+                                value: reason,
+                                // ignoreFieldChange: true
+                                });
+                    }elsif(key === 'adjustment_location' && value != null){
+                        var location ="";
+                        //recupero location
+                        var ss = search.load({
+                                id: "customsearchxxns_location_id" //Location ID
+                            });
+
+                        var filtri = [];
+                        var f1 = search.createFilter({
+                                name: 'name', 
+                                operator: search.Operator.IS,
+                                values: value
+                            });
+                            filtri.push(f1);
+                            ss.filters = ss.filters.concat(filtri);
+
+                            ss.run().each(function (r) {
+                                 //log.debug("r", r);
+                                 location = r.getValue({
+                                 name: "internalid",
+                                })
+                            log.debug("location", location);
+                            return true;
+                            });
+                            objRecord.setValue({
+                                fieldId: 'adjlocation',
+                                value: location,
+                                // ignoreFieldChange: true
+                                });
+                    }
                     if ((typeof value) == "object" && (value != null)) {
                         for (var z = 0; z < value.length; z++) {
 
@@ -254,8 +354,64 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             });
 
                             for (const [k, v] of Object.entries(value[z])) {
+                              if(k==='unit'){
 
-                              if(k==='sku_code'){
+                                        //recupero item
+                                        var ss = search.load({
+                                            id: "customsearchxxns_sku_depart_class"
+                                        });
+
+                                        var filtri = [];
+                                        var f1 = search.createFilter({
+                                                name: 'custitemxxns_sku_code',
+                                                operator: search.Operator.IS,
+                                                values: v //inventory.sku_code
+                                            });
+                                        filtri.push(f1);
+                                        ss.filters = ss.filters.concat(filtri);
+                                    
+                                        var item = ""
+                                        ss.run().each(function (r) {
+                                            //log.debug("r", r);
+                                            item = r.getValue({
+                                                name: "internalid",
+                                            })
+                                            log.debug("item", item);
+                                            return true;
+                                        });
+                                        
+                                        if (item == "") {
+                                            var etichetta = "Item"
+                                            log.error("Non è stato estratto nessun Item dallo sku code fornito", inventory);
+                                            var data = {}
+                                            data["externalid"] = "";
+                                            data["internalid"] = "";
+                                            data["error"] = {
+                                                "titolo": "Non è stato estratto nessun Item dallo sku code fornito",
+                                                "descrizione": inventory
+                                            }
+                                            responseError.push(data)
+
+                                            payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
+                                            payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+
+                                            //LOG Manage
+                                            var logRecord = record.create({
+                                                type: "customrecordxxns_mailbox_inv_adj",
+                                                isDynamic: true,
+                                            })
+
+                                            for (const [key, value] of Object.entries(payload_log)) {
+                                                logRecord.setValue({
+                                                    fieldId: key,
+                                                    value: value
+                                                })
+                                            }
+                                            var logId = logRecord.save();
+                                            return JSON.stringify(responseError)
+                                        }
+
+                                 if(k==='sku_code'){
 
                                         //recupero item
                                         var ss = search.load({
