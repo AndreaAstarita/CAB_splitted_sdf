@@ -44,23 +44,23 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                 }
             }
             if (errorState) {
-                log.error("Non è presente o non è valorato " + etichetta + " id nel payload", jsonPayload);
+                log.error("Non è presente o non è valorizzato " + etichetta + " nel payload", jsonPayload);
                 var data = {}
                 data["externalid"] = "";
-                data["internalid"] = "";
-                data["error"] = {
-                    "titolo": "Non è presente o non è valorato " + etichetta + " id nel payload",
-                    "descrizione": jsonPayload
-                }
+                data["internal_id_NS"] = "";
+                data["status"] = "error";
+                data["status_code"] = "500";
+                data["error_msg"] = "Non è presente o non è valorizzato " + etichetta + " nel payload";
+
                 //response.push(data)
 
-                payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
-                payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+                payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"]
+                payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(jsonPayload)
 
                 //LOG Manage
                 var logRecord = record.create({
                     type: "customrecordxxns_mailbox_inv_adj",
-                    isDynamic: true,
+                    isDynamic: true
                 })
 
                 for (const [key, value] of Object.entries(payload_log)) {
@@ -73,7 +73,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
 
                 var resp = ERR.create({
                     name: 400,
-                    message: data["error"]["titolo"],
+                    message: data["error_msg"],
                     notifyOff: true
                 })
                 throw resp.cause
@@ -113,25 +113,76 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
             log.debug("inventory", inventory);
 
             var payload_log = {
-                "custrecord_xxns_payload_rett_trasfe": JSON.stringify(inventory),
+                "custrecordxxns_payload_inv_adj": JSON.stringify(inventory),
             }
 
-            //var errorState = false;
-
+            var errorState = false;
+            var responseError = "";
             //var responseError = manageError("transaction_type", inventory, payload_log)
 
             var transaction_type = "IA";
-            payload_log["custrecord_xxns_trans_type_rett_trasfe"] = transaction_type;
+            //payload_log["custrecord_xxns_trans_type_rett_trasfe"] = transaction_type;
 
             responseError = manageError("externalid", inventory, payload_log)
 
             var externalId = inventory["externalid"]
-            payload_log["custrecord_xxns_externalid_rett_transfe"] = externalId;
+                        var ssExtId = search.load({
+                                            id: "customsearchxxns_inv_adj_external"
+                                        });
+                                        var extId ="";
+                                        var filtri = [];
+                                        var f1 = search.createFilter({
+                                                name: 'externalid',
+                                                operator: search.Operator.IS,
+                                                values: externalId 
+                                            });
+                                        filtri.push(f1);
+                                        ssExtId.filters = ssExtId.filters.concat(filtri);
+
+                                        ssExtId.run().each(function (r) {
+                                            //log.debug("r", r);
+                                            extId = r.getValue({
+                                                name: "externalid",
+                                            })
+                                            log.debug("extId", extId);
+                                            return true;
+                                        });
+                                        
+                                        if (extId != "") {
+                                            var etichetta = "External Id"
+                                            log.error("Il valore di externalid fornito è già stato caricato in Netsuite", inventory);
+                                            var data = {}
+                                            data["externalid"] = extId;
+                                            data["internal_id_NS"] = "";
+                                            data["status"] = "error";
+                                            data["status_code"] = "400";
+                                            data["error_msg"] = "Il valore di externalid fornito è già stato caricato in Netsuite";
+
+                                            payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"]
+                                            payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(inventory)
+
+                                            //LOG Manage
+                                            var logRecord = record.create({
+                                                type: "customrecordxxns_mailbox_inv_adj",
+                                                isDynamic: true,
+                                            })
+
+                                            for (const [key, value] of Object.entries(payload_log)) {
+                                                logRecord.setValue({
+                                                    fieldId: key,
+                                                    value: value
+                                                });
+                                            }
+                                            var logId = logRecord.save();
+                                            response.push(data);
+                                            return JSON.stringify(response)
+                                        }
+            payload_log["custrecordxxns_externalid_inv_adj"] = externalId;
 
             //var responseError = manageError("subsidiary", inventory, payload_log)
 
 
-            var responseError = manageError("date", inventory, payload_log)
+             responseError = manageError("date", inventory, payload_log)
 
 
             if (transaction_type == "IA") {
@@ -177,20 +228,17 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                     log.error("Non è gestito questo valore per il campo " + etichetta + " gestiti IA e IT", inventory);
                     var data = {}
                     data["externalid"] = "";
-                    data["internalid"] = "";
-                    data["error"] = {
-                        "titolo": "Non è gestito questo valore per il campo " + etichetta + " gestiti IA e IT",
-                        "descrizione": inventory
-                    }
+                    data["internal_id_NS"] = "";
+                    data["error_msg"] = "Non è gestito questo valore per il campo " + etichetta + " gestiti IA e IT";
                     responseError.push(data)
 
-                    payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
-                    payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+                    payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"]
+                    payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(inventory)
 
                     //LOG Manage
                     var logRecord = record.create({
                         type: "customrecordxxns_mailbox_inv_adj",
-                        isDynamic: true,
+                        isDynamic: true
                     })
 
                     for (const [key, value] of Object.entries(payload_log)) {
@@ -221,7 +269,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                     */
                     //TODO: inserire il campo account da custbody_atlas_mfg_std_adjust_reason
                 }
-
+                var location ="";
                 //array contenete le linee inviate nel payload
                 for (const [key, value] of Object.entries(inventory)) {
 
@@ -252,13 +300,42 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             log.debug("subsidiary", subsidiary);
                             return true;
                             });
+                            if (subsidiary == "") {
+                                            var etichetta = "Subsidiary"
+                                            log.error("Non è stato estratta nessuna Subsidiary dal nome fornito", inventory);
+                                            var data = {}
+                                            data["externalid"] = "";
+                                            data["internal_id_NS"] = "";
+                                            data["status"] = "error";
+                                            data["status_code"] = "400";
+                                            data["error_msg"] = "Non è stata estratta nessuna Subsidiary dal nome fornito";
+                                            response.push(data)
 
-                        objRecord.setValue({
+                                            payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"];
+                                            payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(inventory);
+
+                                            //LOG Manage
+                                            var logRecord = record.create({
+                                                type: "customrecordxxns_mailbox_inv_adj",
+                                                isDynamic: true,
+                                            })
+
+                                            for (const [key, value] of Object.entries(payload_log)) {
+                                                logRecord.setValue({
+                                                    fieldId: key,
+                                                    value: value
+                                                });
+                                            }
+                                            var logId = logRecord.save();
+                                            errorState = true;
+                                            return JSON.stringify(response)
+                            }else{
+                                 objRecord.setValue({
                                     fieldId: 'subsidiary',
                                     value: subsidiary,
                                     // ignoreFieldChange: true
-                                });
-
+                                     });
+                            }
                         var account ="";
                         //recupero account
                         var ss = search.load({
@@ -282,7 +359,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             log.debug("account", account);
                             return true;
                             });
-                    objRecord.setValue({
+                            objRecord.setValue({
                                     fieldId: 'account',
                                     value: account,
                                     // ignoreFieldChange: true
@@ -311,13 +388,46 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             log.debug("reason", reason);
                             return true;
                             });
-                        objRecord.setValue({
-                                fieldId: 'custbody_atlas_mfg_std_adjust_reason',
-                                value: reason,
-                                // ignoreFieldChange: true
-                                });
-                    }elsif(key === 'adjustment_location' && value != null){
-                        var location ="";
+                              if (reason == "") {
+                                            var etichetta = "Reason"
+                                            log.error("Non è stato estratta nessuna Reason dal nome fornito", value);
+                                            var data = {}
+                                            data["externalid"] = "";
+                                            data["internal_id_NS"] = "";
+                                            data["status"] = "error";
+                                            data["status_code"] = "400";
+                                            data["error_msg"] = "Non è stata estratta nessuna Reason dal nome fornito";
+                                            //response.push(data)
+
+                                            payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"];
+                                            payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(value);
+
+                                            //LOG Manage
+                                            var logRecord = record.create({
+                                                type: "customrecordxxns_mailbox_inv_adj",
+                                                isDynamic: true,
+                                            })
+
+                                            for (const [key, value] of Object.entries(payload_log)) {
+                                                logRecord.setValue({
+                                                    fieldId: key,
+                                                    value: value
+                                                });
+                                            }
+                                            var logId = logRecord.save();
+                                            errorState = true;
+                                            response.push(data);
+                                            return JSON.stringify(response)
+                                 }else{
+
+                                    objRecord.setValue({
+                                            fieldId: 'custbody_atlas_mfg_std_adjust_reason',
+                                            value: reason,
+                                            // ignoreFieldChange: true
+                                            });
+                                        }
+                    }else if(key == 'adjustment_location' && value != null){
+                        
                         //recupero location
                         var ss = search.load({
                                 id: "customsearchxxns_location_id" //Location ID
@@ -337,14 +447,46 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                  location = r.getValue({
                                  name: "internalid",
                                 })
-                            log.debug("location", location);
+                            log.debug("setto location", location);
                             return true;
                             });
-                            objRecord.setValue({
-                                fieldId: 'adjlocation',
-                                value: location,
-                                // ignoreFieldChange: true
-                                });
+                            if (location == "") {
+                                            var etichetta = "Location"
+                                            log.error("Non è stato estratta nessuna Location dal nome fornito", value);
+                                            var data = {}
+                                            data["externalid"] = "";
+                                            data["internal_id_NS"] = "";
+                                            data["status"] = "error";
+                                            data["status_code"] = "400";
+                                            data["error_msg"] = "Non è stata estratta nessuna Location dal nome fornito";
+                                            //response.push(data)
+
+                                            payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"];
+                                            payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(value);
+
+                                            //LOG Manage
+                                            var logRecord = record.create({
+                                                type: "customrecordxxns_mailbox_inv_adj",
+                                                isDynamic: true,
+                                            })
+
+                                            for (const [key, value] of Object.entries(payload_log)) {
+                                                logRecord.setValue({
+                                                    fieldId: key,
+                                                    value: value
+                                                });
+                                            }
+                                            var logId = logRecord.save();
+                                            errorState = true;
+                                            response.push(data);
+                                            return JSON.stringify(response)
+                                 }else{
+                                    objRecord.setValue({
+                                        fieldId: 'adjlocation',
+                                        value: location,
+                                        // ignoreFieldChange: true
+                                        });
+                                    }
                     }
                     if ((typeof value) == "object" && (value != null)) {
                         for (var z = 0; z < value.length; z++) {
@@ -354,46 +496,44 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             });
 
                             for (const [k, v] of Object.entries(value[z])) {
-                              if(k==='unit'){
-
-                                        //recupero item
+                                if(k== "unit"){
+                                        var unit = "";
+                                        //recupero unit
                                         var ss = search.load({
-                                            id: "customsearchxxns_sku_depart_class"
+                                            id: "customsearchxxns_unit_id"
                                         });
 
                                         var filtri = [];
                                         var f1 = search.createFilter({
-                                                name: 'custitemxxns_sku_code',
+                                                name: 'name',
                                                 operator: search.Operator.IS,
-                                                values: v //inventory.sku_code
+                                                values: v //unit
                                             });
                                         filtri.push(f1);
                                         ss.filters = ss.filters.concat(filtri);
-                                    
-                                        var item = ""
+
                                         ss.run().each(function (r) {
                                             //log.debug("r", r);
-                                            item = r.getValue({
+                                            unit = r.getValue({
                                                 name: "internalid",
                                             })
-                                            log.debug("item", item);
+                                            log.debug("unit", unit);
                                             return true;
                                         });
                                         
-                                        if (item == "") {
-                                            var etichetta = "Item"
-                                            log.error("Non è stato estratto nessun Item dallo sku code fornito", inventory);
+                                        if (unit == "") {
+                                            var etichetta = "Unit"
+                                            log.error("Non è stato estratto nessun Unit dal nome fornito", inventory);
                                             var data = {}
                                             data["externalid"] = "";
-                                            data["internalid"] = "";
-                                            data["error"] = {
-                                                "titolo": "Non è stato estratto nessun Item dallo sku code fornito",
-                                                "descrizione": inventory
-                                            }
-                                            responseError.push(data)
+                                            data["internal_id_NS"] = "";
+                                            data["status"] = "error";
+                                            data["status_code"] = "400";
+                                            data["error_msg"] = "Non è stato estratto nessun Unit dal nome fornito";
+                                            //responseError.push(data)
 
-                                            payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
-                                            payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+                                            payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"];
+                                            payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(inventory);
 
                                             //LOG Manage
                                             var logRecord = record.create({
@@ -405,13 +545,24 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                                 logRecord.setValue({
                                                     fieldId: key,
                                                     value: value
-                                                })
+                                                });
                                             }
                                             var logId = logRecord.save();
-                                            return JSON.stringify(responseError)
+                                            response.push(data);
+                                            return JSON.stringify(response)
+                                        }else{
+                                            
+                                            objRecord.setCurrentSublistValue({
+                                                    sublistId: 'inventory',
+                                                    line:line,
+                                                    fieldId: 'units',
+                                                    value: unit
+                                                    //isDynamic: true
+                                            });
+                                            
                                         }
 
-                                 if(k==='sku_code'){
+                                }else if(k=="sku_code"){
 
                                         //recupero item
                                         var ss = search.load({
@@ -442,15 +593,13 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                             log.error("Non è stato estratto nessun Item dallo sku code fornito", inventory);
                                             var data = {}
                                             data["externalid"] = "";
-                                            data["internalid"] = "";
-                                            data["error"] = {
-                                                "titolo": "Non è stato estratto nessun Item dallo sku code fornito",
-                                                "descrizione": inventory
-                                            }
-                                            responseError.push(data)
+                                            data["internal_id_NS"] = "";
+                                            data["status"] = "error";
+                                            data["status_code"] = "400";
+                                            data["error_msg"] = "Non è stato estratto nessun Item dallo sku code fornito";
 
-                                            payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
-                                            payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+                                            payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"]
+                                            payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(inventory)
 
                                             //LOG Manage
                                             var logRecord = record.create({
@@ -465,7 +614,8 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                                 })
                                             }
                                             var logId = logRecord.save();
-                                            return JSON.stringify(responseError)
+                                            response.push(data)
+                                            return JSON.stringify(response)
                                         }else{
                                             
                                             objRecord.setCurrentSublistValue({
@@ -475,23 +625,16 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                                     value: item
                                                     //isDynamic: true
                                             });
-                                            objRecord.setCurrentSublistValue({
-                                                    sublistId: 'inventory',
-                                                    line:line,
-                                                    fieldId: 'location',
-                                                    value: inventory["adjlocation"]
-                                                    //isDynamic: true
-                                            });
                                             
                                         }
-                                    }else if (k == "adjust_qty") {
+                                    }else if (k == "adjust_qty"){
                                         objRecord.setCurrentSublistValue({
                                             sublistId: key,
                                             line:line,
                                             fieldId: 'adjustqtyby',
                                             value: v
                                         });
-                                    }
+                                    }/*
                                     else{
                               
                                         objRecord.setCurrentSublistValue({
@@ -500,8 +643,17 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                             fieldId: k,
                                             value: v
                                         });
-                                    }
-                            }
+                                    }*/
+                                    
+                        }
+
+                            objRecord.setCurrentSublistValue({
+                                                    sublistId: 'inventory',
+                                                    line:line,
+                                                    fieldId: 'location',
+                                                    value: location
+                                                    //isDynamic: true
+                            });
                             /*
                             //default
                             objRecord.setCurrentSublistValue({
@@ -518,13 +670,13 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                     // ignoreFieldChange: true
                                 });
                             */
-                            objRecord.commitLine({
+                             objRecord.commitLine({
                                 sublistId: key
                             });
                         }
-
+                    
                     }
-                    else if (key == "date") {
+                    else if(key === "date"){
                         var parts = value.split('/');
                         var newDate = new Date(parts[2], parts[1] - 1, parts[0]);
 
@@ -533,7 +685,6 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             value: newDate
                         });
                     }
-                    /*
                     else {
 
                         var chiave = key;
@@ -544,7 +695,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             value: valore
                         });
                         log.debug("settato campo di testata: " + chiave, valore)
-                    }*/
+                    }
 
                     // company valore di default
                            
@@ -561,15 +712,14 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                 var id = objRecord.save({});
                 log.debug("id invAdj o id invTransfer: ", id);
 
-                payload_log["custrecord_xxns_internalid_rett_transfe"] = id
+                payload_log["custrecordxxns_internalid_inv_adj"] = id
 
                 var data = {}
                 data["externalid"] = externalId;
-                data["internalid"] = id;
-                data["error"] = {
-                    "titolo": "",
-                    "descrizione": ""
-                }
+                data["internal_id_NS"] = id;
+                data["status"] = "success";
+                data["status_code"] = "200";
+                data["error_msg"] = "";
 
                 response.push(data);
 
@@ -581,29 +731,24 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                 var data = {}
                 var messageErr = ""
                 data["externalid"] = externalId;
-                data["internalid"] = "";
+                data["internal_id_NS"] = "";
 
 
                 if (e.message) {
                     log.error("error", e.message)
-                    data["error"] = {
-                        "titolo": e.message,
-                        "descrizione": e
-                    }
-                    messageErr = e.message
+                    data["status"] = "error";
+                    data["status_code"] = e;
+                    data["error_msg"] = e.message;
                 }
                 else {
                     log.error("error", e)
-                    data["error"] = {
-                        "titolo": "",
-                        "descrizione": e
-
+                    data["status"] = "error";
+                    data["status_code"] = e;
+                    data["error_msg"] = e;
                     }
-                    messageErr = e;
-                }
 
-                payload_log["custrecord_xxns_errore_titolo_rett_trasf"] = data["error"]["titolo"]
-                payload_log["custrecordxxns_errore_descr_rett_trasfe"] = JSON.stringify(data["error"]["descrizione"])
+                payload_log["custrecordxxns_err_titolo_inv_adj"] = data["status_code"]
+                payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(data["error_msg"])
 
                 response.push(data)
 
@@ -625,7 +770,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
 
                 var resp = ERR.create({
                     name: 400,
-                    message: messageErr,
+                    message: data["error_msg"],
                     notifyOff: true
                 })
                 throw resp.cause
