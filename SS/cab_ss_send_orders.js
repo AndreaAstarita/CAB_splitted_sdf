@@ -218,6 +218,16 @@ var ss = search.load({
                   }
                 });
                 log.debug("response.body", response.body)
+                var response = https.post({
+                  url: 'https://caleidomobile.gpi.it/CaleidoMobile/rest/nsUpdateProtocolloFatt',
+                  body: dataString,
+                  headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "authorization": "Bearer YOUR_ACCESS_TOKEN"
+                  }
+                });
+                log.debug("response.body", response.body)
                 */
                 return dataString;
             } catch (e) { log.debug(e.title, e.message) }
