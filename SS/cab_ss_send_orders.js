@@ -39,6 +39,36 @@ define([
 
             return newDate;
         }
+        function getShortProvinceName(dataToSend) {
+            // Per ogni elemento dell'array dataToSend estraggo l'attributo shipping_province.
+            for (var k = 0; k < dataToSend.length; k++) {
+                var shippingProvince = dataToSend[k].shipping_province;
+                log.debug('shippingProvince', shippingProvince);
+                var stateSearchObj = search.create({
+                    type: "state",
+                    filters: [
+                        ["fullname", "is", shippingProvince]
+                    ],
+                    columns: [
+                        search.createColumn({ name: "shortname" }),
+                        search.createColumn({ name: "fullname" })
+                    ]
+                });
+
+                var searchResult = stateSearchObj.run().getRange({
+                    start: 0,
+                    end: 1
+                });
+
+                if (searchResult.length > 0) {
+                    var shortName = searchResult[0].getValue({ name: "shortname" });
+                    var fullName = searchResult[0].getValue({ name: "fullname" });
+                }
+                dataToSend[k].shipping_province = shortName;
+                log.debug('Converted shippingProvince', shortName);
+            }
+        } // Fine Funzione getShortProvinceName
+
         // Function that is executed periodically or on demand
         function execute(scriptContext) {
 
@@ -140,24 +170,7 @@ define([
                         });
                         ss.filters = defaultFilters;
                     }
-                    /*
-                    var ss = search.load({
-                        id: ss_order_lines
-                    });
-                    var filtri = ss.filters;
-                    log.debug("ID filtro ",currentRange[j].getValue(currentRange[j].columns[0]));
- 
-                    filtri.push(search.createFilter({
-                            name: 'internalid',
-                            operator: search.Operator.ANYOF,
-                            values: currentRange[j].getValue(currentRange[j].columns[0])
-                        }));
-                    ss.filters = filtri;
-                    log.debug({
-                    title: 'ss linee',
-                    details: ss,
-                    });
-                    */
+                    
                     log.debug("filtri ", ss.filters);
                     // run the saved search
                     var r = ss.run();
@@ -219,93 +232,25 @@ define([
                     });
                     return;
                 }
+                // tipo dellla variabile dataToSend
+                log.debug('Type of dataToSend', typeof dataToSend);
+                log.debug('dataToSend - 0', dataToSend[0]);
+
+                var shortName=''; // Inizializzo la variabile per la provincia abbreviata
+                // Chiamo la funzione per convertire le province in codice a 2 caratteri
+                getShortProvinceName(dataToSend);
 
                 var dataToSendFormatted = JSON.stringify({ "orders": dataToSend }); // l'Input della chiamata deve essere una stringa JSON, quindi l'oggetto deve essere trasformato.
 
                 log.debug('dataToSend final', dataToSendFormatted);
 
+                // tipo dellla variabile dataToSendFormatted
+                log.debug('Type of dataToSendFormatted', typeof dataToSendFormatted);
 
 
-                // // Trasforma i dati nel formato richiesto dall'API Lime
-                // var transformedOrders = [];
-                // for (var t = 0; t < dataToSend.length; t++) {
-                //     var currentData = dataToSend[t];
 
-                //     // dataToSend contiene direttamente i values, non un oggetto con .values
-                //     var values = currentData.values || currentData;
 
-                //     log.debug('Processing order ' + t, {
-                //         currentData: currentData,
-                //         values: values,
-                //         hasItems: values && values.items
-                //     });
 
-                //     // Formatta data
-                //     var dateValue = values.date;
-                //     var formattedDate = new Date().toISOString().split('T')[0];
-                //     if (dateValue) {
-                //         var date = new Date(dateValue);
-                //         if (!isNaN(date.getTime())) {
-                //             formattedDate = date.getFullYear() + '-' + 
-                //                           String(date.getMonth() + 1).padStart(2, '0') + '-' + 
-                //                           String(date.getDate()).padStart(2, '0');
-                //         }
-                //     }
-
-                //     // Trasforma items
-                //     var transformedItems = [];
-                //     var items = values.items;
-                //     if (items && Array.isArray(items)) {
-                //         for (var i = 0; i < items.length; i++) {
-                //             var item = items[i];
-                //             transformedItems.push({
-                //                 "sku": (item && item.sku) || "DEFAULT_SKU",
-                //                 "qty": (item && item.qty) || 1,
-                //                 "row_number": i + 1,
-                //                 "subrow_number": 1
-                //             });
-                //         }
-                //     }
-
-                //     var order = {
-                //         "ID": values.ID || "ORDER_" + Date.now(),
-                //         "customer_order_id": values.customer_order_id || null,
-                //         "date": formattedDate,
-                //         "requested_delivery_date": values.requested_delivery_date || null,
-                //         "type": "OC",
-                //         "shipping_name": values.shipping_name || "Default Name",
-                //         "shipping_address": values.shipping_address || "Default Address",
-                //         "shipping_city": values.shipping_city || "Default City",
-                //         "shipping_province": values.shipping_province || "",
-                //         "shipping_postal_code": values.shipping_postal_code || "00100",
-                //         "shipping_country_code": "IT",
-                //         "shipping_phone": values.shipping_phone || "",
-                //         "shipping_email": values.shipping_email || "",
-                //         "shipping_notes": values.shipping_notes || "",
-                //         "shipping_name_2": values.shipping_name_2 || "",
-                //         "operating_notes": values.operating_notes || "",
-                //         "goods_value": values.goods_value || 0,
-                //         "customs_charge": values.customs_charge || "1",
-                //         "items": transformedItems
-                //     };
-                //     transformedOrders.push(order);
-                // }
-
-                // log.debug('Final transformedOrders', {
-                //     count: transformedOrders.length,
-                //     orders: transformedOrders
-                // });
-
-                // if (transformedOrders.length == 0) {
-                //     log.debug('No valid orders to send');
-                //     return;
-                // }
-
-                // var dataString = JSON.stringify({ "orders": transformedOrders });
-                // log.debug({
-                //     title: 'Transformed dataString',
-                //     details: dataString,
-                // });
                 // Ripristina il collegamento HTTPS e invia i dati in due parti
                 // Ottieni credenziali dai parametri dello script
                 var scriptObj = runtime.getCurrentScript();
@@ -394,10 +339,15 @@ define([
                         ]
                     }
                 }
+
+                // oppure, in caso di successo:
+                {
+                    "message": "Orders inserted successfully!"
+                }
                 */
                 if (responseObj.error) {
                     for (var field in responseObj.error) {
-                        
+
                         var recordId = field.split('.')[1]; // Estrae l'ID del record dall'errore
 
                         if (!errorLog[recordId]) {
