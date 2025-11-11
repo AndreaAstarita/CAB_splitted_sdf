@@ -74,8 +74,11 @@ define([
             for (var k = 0; k < dataToSend.length; k++) {
                 log.debug('shipping_country_code', dataToSend[k].shipping_country_code);
                 if (dataToSend[k].shipping_country_code !== 'IT') {
-                    dataToSend[k].shipping_province = shortName;
-                    log.debug('Converted shippingProvince', shortName);
+                    // elimino l'attributo shipping_province
+                    log.debug('shipping_province', dataToSend[k].shipping_province);
+                    // Devo rimuovere l'attributo shipping_province dall'elemento dell'array dei dati da inviare
+                    delete dataToSend[k].shipping_province;
+                    log.debug('Converted shippingProvince', dataToSend[k].shipping_province);
                 }
             }
         } // Fine Funzione getShortProvinceName
