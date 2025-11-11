@@ -207,7 +207,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                         var f1 = search.createFilter({
                                 name: 'name', 
                                 operator: search.Operator.IS,
-                                values: "Parent Company : Cabana Srl"
+                                values: "Cabana Srl"
                             });
                             filtri.push(f1);
                             ss.filters = ss.filters.concat(filtri);

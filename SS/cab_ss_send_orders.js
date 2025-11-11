@@ -69,6 +69,17 @@ define([
             }
         } // Fine Funzione getShortProvinceName
 
+        function removeForeignProvinceName(dataToSend) {
+            // Per ogni elemento dell'array dataToSend estraggo l'attributo shipping_province.
+            for (var k = 0; k < dataToSend.length; k++) {
+                log.debug('shipping_country_code', dataToSend[k].shipping_country_code);
+                if (dataToSend[k].shipping_country_code !== 'IT') {
+                    dataToSend[k].shipping_province = shortName;
+                    log.debug('Converted shippingProvince', shortName);
+                }
+            }
+        } // Fine Funzione getShortProvinceName
+
         // Function that is executed periodically or on demand
         function execute(scriptContext) {
 
@@ -127,10 +138,33 @@ define([
                     };
                     // ciclo su tutti i campi del record:
                     for (var k = 0; k < currentRange[j].columns.length; k++) {
-                        dataObjToSend.values[currentRange[j].columns[k].label] =
-                            currentRange[j].getValue(currentRange[j].columns[k]);
-                        dataObj.values[currentRange[j].columns[k].label] =
-                            currentRange[j].getValue(currentRange[j].columns[k]);
+                        // Il campo Type deve restituire una stringa e non un id numerico: poi dobbiamo fare una tabella di trascodifica.
+                        // OC No Ecommerce
+                        // OE Ecommerce
+                        // OG Store
+                        
+                        if (currentRange[j].columns[k].label == 'type') {
+                            dataObjToSend.values[currentRange[j].columns[k].label] =
+                                currentRange[j].getText(currentRange[j].columns[k]);
+                            dataObj.values[currentRange[j].columns[k].label] =
+                                currentRange[j].getText(currentRange[j].columns[k]);
+                            //Creo la tabella di transcodifica ti tutti i tipi di Sales Order
+                            if (dataObjToSend.values[currentRange[j].columns[k].label] == 'No Ecommerce') {
+                                dataObjToSend.values[currentRange[j].columns[k].label] = 'OC';
+                                dataObj.values[currentRange[j].columns[k].label] = 'OC';
+                            } else if (dataObjToSend.values[currentRange[j].columns[k].label] == 'Ecommerce') {
+                                dataObjToSend.values[currentRange[j].columns[k].label] = 'OE';
+                                dataObj.values[currentRange[j].columns[k].label] = 'OE';
+                            } else if (dataObjToSend.values[currentRange[j].columns[k].label] == 'Store') {
+                                dataObjToSend.values[currentRange[j].columns[k].label] = 'OG';
+                                dataObj.values[currentRange[j].columns[k].label] = 'OG';
+                            }
+                        } else {
+                            dataObjToSend.values[currentRange[j].columns[k].label] =
+                                currentRange[j].getValue(currentRange[j].columns[k]);
+                            dataObj.values[currentRange[j].columns[k].label] =
+                                currentRange[j].getValue(currentRange[j].columns[k]);
+                        }
                         // // TRASFORMAZIONE DELLA DATA NEL FORMATO CORRETTO:
                         if (currentRange[j].columns[k].label == 'date') {
                             var dataNormale = currentRange[j].getValue(currentRange[j].columns[k]);
@@ -170,7 +204,7 @@ define([
                         });
                         ss.filters = defaultFilters;
                     }
-                    
+
                     log.debug("filtri ", ss.filters);
                     // run the saved search
                     var r = ss.run();
@@ -236,9 +270,20 @@ define([
                 log.debug('Type of dataToSend', typeof dataToSend);
                 log.debug('dataToSend - 0', dataToSend[0]);
 
-                var shortName=''; // Inizializzo la variabile per la provincia abbreviata
+
+                // Se il campo è vuoto, possiamo ometterlo dal Payload
+                // Aggiungiamo una tabella di transcofìdifica delle province
+
+
+                var shortName = ''; // Inizializzo la variabile per la provincia abbreviata
+                
+                // if (dataToSend[k].shipping_country_code !== 'IT') {
+                //     dataToSend[k].shipping_province = shortName;
+                //     log.debug('Converted shippingProvince', shortName);
+                // }
+                removeForeignProvinceName(dataToSend)
                 // Chiamo la funzione per convertire le province in codice a 2 caratteri
-                getShortProvinceName(dataToSend);
+                // getShortProvinceName(dataToSend);
 
                 var dataToSendFormatted = JSON.stringify({ "orders": dataToSend }); // l'Input della chiamata deve essere una stringa JSON, quindi l'oggetto deve essere trasformato.
 
