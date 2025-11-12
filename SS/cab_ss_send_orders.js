@@ -233,10 +233,15 @@ define([
                         };
 
                         log.debug("numero colonne", currentRangeLines[k].columns.length);
+                        log.debug('Processing line:', currentRangeLines[k].columns);
                         for (var z = 0; z < currentRangeLines[k].columns.length; z++) {
+                            log.debug('Riga '+k+',<br> Colonna ' + z, currentRangeLines[k].columns[z].label+'<br>'+
+                                currentRangeLines[k].getValue(currentRangeLines[k].columns[z]));
+
                             dataObjToSendLines.values[currentRangeLines[k].columns[z].label] =
                                 currentRangeLines[k].getValue(currentRangeLines[k].columns[z]);
-                            dataObjLines.values[currentRangeLines[k].columns[k].label] =
+
+                            dataObjLines.values[currentRangeLines[k].columns[z].label] =
                                 currentRangeLines[k].getValue(currentRangeLines[k].columns[z]);
                         }
                         dataLines.push(dataObjLines.values);
