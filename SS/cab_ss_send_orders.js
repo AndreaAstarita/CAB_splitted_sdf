@@ -409,11 +409,37 @@ define([
                         errorLog[recordId].push(responseObj.error[field][0]);
                     }
                 }
-
+                
                 log.debug("Error Log", errorLog);
+                // id FLAG PER GLI ERRORI: custbodyxxns_transazione_errata
+                
 
                 // Ora devo solo associare questi indici a quelli dell'array che ho inviato per recuperare gli internalID dei record corrispondenti.
-                // DA FARE.....
+                
+                for (var recordIndex in errorLog) {
+                    var errors = errorLog[recordIndex];
+                    log.debug("dataToSend[" + recordIndex + "]", dataToSend[recordIndex]);
+                    
+                    var internalId = dataToSend[recordIndex].ID;
+                    log.debug("Record Internal ID: " + internalId, errors);
+                    
+                    if (!internalId) {
+                        log.error("Internal ID not found for record index: " + recordIndex, dataToSend[recordIndex]);
+                        continue;
+                    }
+                    
+                    var soRecord = record.load({
+                        type: record.Type.SALES_ORDER,
+                        id: internalId,
+                        isDynamic: true,
+                    });
+                    soRecord.setValue({
+                        fieldId: 'custbodyxxns_transazione_errata',
+                        value: true,
+                    });
+                    soRecord.save();   
+                }
+
 
                 // var response = https.post({
                 //   url: 'https://caleidomobile.gpi.it/CaleidoMobile/rest/nsUpdateProtocolloFatt',
