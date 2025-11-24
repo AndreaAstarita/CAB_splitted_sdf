@@ -255,7 +255,7 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                 var campiTestataNonGestiti = ["transaction_type", "adjlocation", "custbody_atlas_mfg_std_adjust_reason"]
                 if (transaction_type == "IA") {
                     campiLineaNonGestiti = ["line"]
-                    campiTestataNonGestiti = ["transaction_type", "transferlocation", "location", "custbodyxxns_causali"]
+                    campiTestataNonGestiti = ["transaction_type", "transferlocation", "location"]
                     /*
                     inventory["inventory"].forEach(function (item) {
                         item.location = inventory["adjustment_location"];
@@ -486,14 +486,14 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                                 value: location,
                                 // ignoreFieldChange: true
                             });
+
                         }
                     } else if (key == 'custbodyxxns_causali' && value != null) {
-
-                        //recupero causali
+                        log.debug("entro a settare causali", value);
                         var ss = search.load({
-                            id: "customsearchxxns_lista_causali" //Location ID
+                            id: "customsearchxxns_lista_causali"
                         });
-
+                        var causali = "";
                         var filtri = [];
                         var f1 = search.createFilter({
                             name: 'name',
@@ -504,15 +504,14 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                         ss.filters = ss.filters.concat(filtri);
 
                         ss.run().each(function (r) {
-                            //log.debug("r", r);
                             causali = r.getValue({
                                 name: "internalid",
                             })
                             log.debug("setto causali", causali);
                             return true;
                         });
+
                         if (causali == "") {
-                            var etichetta = "causali"
                             log.error("Non è stato estratta nessuna causali dal nome fornito", value);
                             var data = {}
                             data["externalid"] = "";
@@ -520,12 +519,10 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             data["status"] = "error";
                             data["status_code"] = "400";
                             data["error_msg"] = "Non è stata estratta nessuna causali dal nome fornito";
-                            //response.push(data)
 
                             payload_log["custrecordxxns_err_titolo_inv_adj"] = data["error_msg"];
                             payload_log["custrecordxxns_err_descri_inv_adj"] = JSON.stringify(value);
 
-                            //LOG Manage
                             var logRecord = record.create({
                                 type: "customrecordxxns_mailbox_inv_adj",
                                 isDynamic: true,
@@ -543,15 +540,13 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                             return JSON.stringify(response)
                         } else {
                             log.debug("prima di inserire la causale", causali);
-                            
                             objRecord.setValue({
                                 fieldId: 'custbodyxxns_causali',
-                                value: causali,
-                                // ignoreFieldChange: true
+                                value: causali
                             });
                         }
                     }
-                    if ((typeof value) == "object" && (value != null)) {
+                    else if ((typeof value) == "object" && (value != null)) {
                         for (var z = 0; z < value.length; z++) {
 
                             var line = objRecord.selectNewLine({
