@@ -425,19 +425,51 @@ define([
 
 
                     // Ora devo solo associare questi indici a quelli dell'array che ho inviato per recuperare gli internalID dei record corrispondenti.
+                    if (responseObj.error) {
+                        for (var recordIndex in errorLog) {
+                            var errors = errorLog[recordIndex];
+                            log.debug("dataToSend[" + recordIndex + "]", dataToSend[recordIndex]);
 
-                    for (var recordIndex in errorLog) {
-                        var errors = errorLog[recordIndex];
-                        log.debug("dataToSend[" + recordIndex + "]", dataToSend[recordIndex]);
+                            var internalId = dataToSend[recordIndex].ID;
+                            log.debug("Record Internal ID: " + internalId, errors);
 
-                        var internalId = dataToSend[recordIndex].ID;
-                        log.debug("Record Internal ID: " + internalId, errors);
+                            if (!internalId) {
+                                log.error("Internal ID not found for record index: " + recordIndex, dataToSend[recordIndex]);
+                                continue;
+                            }
 
-                        if (!internalId) {
-                            log.error("Internal ID not found for record index: " + recordIndex, dataToSend[recordIndex]);
-                            continue;
+                            var soRecord = record.load({
+                                type: record.Type.SALES_ORDER,
+                                id: internalId,
+                                isDynamic: true,
+                            });
+                            soRecord.setValue({
+                                fieldId: 'custbodyxxns_transazione_errata',
+                                value: true,
+                            });
+                            soRecord.save();
                         }
-
+                    } else {
+                        for (var recordIndex in dataToSend) {
+                            log.debug("No errors for single record", responseObj);
+                            var soRecord = record.load({
+                                type: record.Type.SALES_ORDER,
+                                id: dataToSend[recordIndex].ID,
+                                isDynamic: true,
+                            });
+                            soRecord.setValue({
+                                fieldId: 'externalid',
+                                value: "EXT_" + dataToSend[recordIndex].ID, // imposto l'externalid con il valore ritornato da Lime
+                            });
+                            soRecord.save();
+                        }
+                    }
+                }
+                // Se invece invio un record alla volta devo solo verificare se c'è un errore e settare il flag sul singolo record.
+                else {
+                    if (responseObj.error) {
+                        var internalId = dataToSend[0].ID;
+                        log.debug("Single Record Internal ID: " + internalId, responseObj.error);
                         var soRecord = record.load({
                             type: record.Type.SALES_ORDER,
                             id: internalId,
@@ -449,20 +481,17 @@ define([
                         });
                         soRecord.save();
                     }
-                }
-                // Se invece invio un record alla volta devo solo verificare se c'è un errore e settare il flag sul singolo record.
-                else{
-                    if (responseObj.error) {
+                    else {
+                        log.debug("No errors for single record", responseObj);
                         var internalId = dataToSend[0].ID;
-                        log.debug("Single Record Internal ID: " + internalId, responseObj.error);  
                         var soRecord = record.load({
                             type: record.Type.SALES_ORDER,
                             id: internalId,
                             isDynamic: true,
                         });
                         soRecord.setValue({
-                            fieldId: 'custbodyxxns_transazione_errata',
-                            value: true,
+                            fieldId: 'externalid',
+                            value: "EXT_" + dataToSend[0].ID, // imposto l'externalid con il valore ritornato da Lime
                         });
                         soRecord.save();
                     }
@@ -480,23 +509,23 @@ define([
                 //   }
                 // });
                 log.debug("response", response);
-                
-                
+
+
                 // Richiamo nuovamente lo stesso script se ci sono ancora record da elaborare
 
-                if (currentRange.length > 0) {
-                    var schTask = task.create({
-                        taskType: task.TaskType.SCHEDULED_SCRIPT,
-                        scriptId: scriptObj.id,
-                        deploymentId: scriptObj.deploymentId,
-                    });
-                    var schTaskId = schTask.submit();
-                    log.debug("Scheduled Script Task ID", schTaskId);
-                }
+
+                var schTask = task.create({
+                    taskType: task.TaskType.SCHEDULED_SCRIPT,
+                    scriptId: scriptObj.id,
+                    deploymentId: scriptObj.deploymentId,
+                });
+                var schTaskId = schTask.submit();
+                log.debug("Scheduled Script Task ID", schTaskId);
+
 
                 log.debug("Remaining Usage", runtime.getCurrentScript().getRemainingUsage());
                 return dataToSendFormatted; // dataString;
-                
+
 
             } catch (e) { log.debug(e.title, e.message) }
         }
