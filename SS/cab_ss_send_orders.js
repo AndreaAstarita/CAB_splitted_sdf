@@ -106,7 +106,12 @@ define([
 
                 // run the saved search
                 var resultSet = savedSearchObj.run();
-
+                // Se la saved search non restituisce risultati esco dalla funzione:
+                var countResults = resultSet.length;
+                log.debug('countResults', countResults);
+                if (countResults === 0) {
+                    return;
+                }
                 // log the search result
                 log.debug({
                     title: 'searchResult',
@@ -145,7 +150,7 @@ define([
                         // OC No Ecommerce
                         // OE Ecommerce
                         // OG Store
-                        
+
                         if (currentRange[j].columns[k].label == 'type') {
                             dataObjToSend.values[currentRange[j].columns[k].label] =
                                 currentRange[j].getText(currentRange[j].columns[k]);
@@ -235,7 +240,7 @@ define([
                         log.debug("numero colonne", currentRangeLines[k].columns.length);
                         log.debug('Processing line:', currentRangeLines[k].columns);
                         for (var z = 0; z < currentRangeLines[k].columns.length; z++) {
-                            log.debug('Riga '+k+',<br> Colonna ' + z, currentRangeLines[k].columns[z].label+'<br>'+
+                            log.debug('Riga ' + k + ',<br> Colonna ' + z, currentRangeLines[k].columns[z].label + '<br>' +
                                 currentRangeLines[k].getValue(currentRangeLines[k].columns[z]));
 
                             dataObjToSendLines.values[currentRangeLines[k].columns[z].label] =
@@ -284,7 +289,7 @@ define([
 
 
                 var shortName = ''; // Inizializzo la variabile per la provincia abbreviata
-                
+
                 // if (dataToSend[k].shipping_country_code !== 'IT') {
                 //     dataToSend[k].shipping_province = shortName;
                 //     log.debug('Converted shippingProvince', shortName);
@@ -398,47 +403,71 @@ define([
                     "message": "Orders inserted successfully!"
                 }
                 */
-                if (responseObj.error) {
-                    for (var field in responseObj.error) {
 
-                        var recordId = field.split('.')[1]; // Estrae l'ID del record dall'errore
 
-                        if (!errorLog[recordId]) {
-                            errorLog[recordId] = [];
+                // Attenzione: Se ho inviato più di un Sales Order, posso avere errori specifici per ciascun record
+                // PEr questa ragione assegno gli errori e i flag di errori in base all'indice dell'array inviato.
+                if (numSO > 1) {
+                    if (responseObj.error) {
+                        for (var field in responseObj.error) {
+
+                            var recordId = field.split('.')[1]; // Estrae l'ID del record dall'errore
+
+                            if (!errorLog[recordId]) {
+                                errorLog[recordId] = [];
+                            }
+                            errorLog[recordId].push(responseObj.error[field][0]);
                         }
-                        errorLog[recordId].push(responseObj.error[field][0]);
                     }
-                }
-                
-                log.debug("Error Log", errorLog);
-                // id FLAG PER GLI ERRORI: custbodyxxns_transazione_errata
-                
 
-                // Ora devo solo associare questi indici a quelli dell'array che ho inviato per recuperare gli internalID dei record corrispondenti.
-                
-                for (var recordIndex in errorLog) {
-                    var errors = errorLog[recordIndex];
-                    log.debug("dataToSend[" + recordIndex + "]", dataToSend[recordIndex]);
-                    
-                    var internalId = dataToSend[recordIndex].ID;
-                    log.debug("Record Internal ID: " + internalId, errors);
-                    
-                    if (!internalId) {
-                        log.error("Internal ID not found for record index: " + recordIndex, dataToSend[recordIndex]);
-                        continue;
+                    log.debug("Error Log", errorLog);
+                    // id FLAG PER GLI ERRORI: custbodyxxns_transazione_errata
+
+
+                    // Ora devo solo associare questi indici a quelli dell'array che ho inviato per recuperare gli internalID dei record corrispondenti.
+
+                    for (var recordIndex in errorLog) {
+                        var errors = errorLog[recordIndex];
+                        log.debug("dataToSend[" + recordIndex + "]", dataToSend[recordIndex]);
+
+                        var internalId = dataToSend[recordIndex].ID;
+                        log.debug("Record Internal ID: " + internalId, errors);
+
+                        if (!internalId) {
+                            log.error("Internal ID not found for record index: " + recordIndex, dataToSend[recordIndex]);
+                            continue;
+                        }
+
+                        var soRecord = record.load({
+                            type: record.Type.SALES_ORDER,
+                            id: internalId,
+                            isDynamic: true,
+                        });
+                        soRecord.setValue({
+                            fieldId: 'custbodyxxns_transazione_errata',
+                            value: true,
+                        });
+                        soRecord.save();
                     }
-                    
-                    var soRecord = record.load({
-                        type: record.Type.SALES_ORDER,
-                        id: internalId,
-                        isDynamic: true,
-                    });
-                    soRecord.setValue({
-                        fieldId: 'custbodyxxns_transazione_errata',
-                        value: true,
-                    });
-                    soRecord.save();   
                 }
+                // Se invece invio un record alla volta devo solo verificare se c'è un errore e settare il flag sul singolo record.
+                else{
+                    if (responseObj.error) {
+                        var internalId = dataToSend[0].ID;
+                        log.debug("Single Record Internal ID: " + internalId, responseObj.error);  
+                        var soRecord = record.load({
+                            type: record.Type.SALES_ORDER,
+                            id: internalId,
+                            isDynamic: true,
+                        });
+                        soRecord.setValue({
+                            fieldId: 'custbodyxxns_transazione_errata',
+                            value: true,
+                        });
+                        soRecord.save();
+                    }
+                }
+
 
 
                 // var response = https.post({
@@ -450,9 +479,25 @@ define([
                 //     "authorization": "Bearer YOUR_ACCESS_TOKEN"
                 //   }
                 // });
-                log.debug("response", response)
+                log.debug("response", response);
+                
+                
+                // Richiamo nuovamente lo stesso script se ci sono ancora record da elaborare
 
+                if (currentRange.length > 0) {
+                    var schTask = task.create({
+                        taskType: task.TaskType.SCHEDULED_SCRIPT,
+                        scriptId: scriptObj.id,
+                        deploymentId: scriptObj.deploymentId,
+                    });
+                    var schTaskId = schTask.submit();
+                    log.debug("Scheduled Script Task ID", schTaskId);
+                }
+
+                log.debug("Remaining Usage", runtime.getCurrentScript().getRemainingUsage());
                 return dataToSendFormatted; // dataString;
+                
+
             } catch (e) { log.debug(e.title, e.message) }
         }
         return {
