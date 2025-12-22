@@ -205,9 +205,9 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
 
                         var filtri = [];
                         var f1 = search.createFilter({
-                                name: 'name', 
-                                operator: search.Operator.IS,
-                                values: "Cabana Srl"
+                                name: 'internalid', 
+                                operator: search.Operator.ANYOF,
+                                values: 2
                             });
                             filtri.push(f1);
                             ss.filters = ss.filters.concat(filtri);
