@@ -479,20 +479,39 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                     if ((typeof value) == "object" && (value != null)) {
                         for (var z = 0; z < value.length; z++) {
 
-                            //var lineid = value[z].line
-                            var lineid = value[z]["line_id"]
-                            lineid = parseInt(lineid);
-                            //log.debug("lineid", lineid)
+                            // CONTROLLO SE IL SO ARRIVA DA SHOPIFY OPPURE DA NETSUITE
+                            if (value[z]["custcol_shopify_order_line_item"] !== null 
+                                && value[z]["custcol_shopify_order_line_item"] !== ""
+                                && value[z]["custcol_shopify_order_line_item"] !== undefined
+                                && value[z]["custcol_shopify_order_line_item"] !== "undefined"
+                            ) {
+                                log.debug("ricerca linea tramite custcol_shopify_order_line_item");
+                                var lineid = value[z]["custcol_shopify_order_line_item"]
+                                lineid = parseInt(lineid);
+                                var line = objRecord.findSublistLineWithValue({
+                                    sublistId: "item",
+                                    fieldId: "custcol_shopify_order_line_item",
+                                    value: lineid
+                                });
+                                log.debug("line tramite custcol_shopify_order_line_item", line)
+                            } else {
+                                log.debug("ricerca linea tramite orderline");
+                                //var lineid = value[z].line
+                                var lineid = value[z]["line_id"]
+                                lineid = parseInt(lineid);
+                                //log.debug("lineid", lineid)
+                                // Campo di individuazione della riga: custcol_shopify_order_line_item
 
-                            var line = objRecord.findSublistLineWithValue({
-                                sublistId: "item",
-                                fieldId: "orderline",
-                                value: lineid
-                            });
+                                var line = objRecord.findSublistLineWithValue({
+                                    sublistId: "item",
+                                    fieldId: "orderline",
+                                    value: lineid
+                                });
+                                log.debug("line tramite orderline", line)
+                            }
+
 
                             lineeGestite.push(line)
-
-                            log.debug("line", line)
 
                             log.debug("value[z]", value[z])
                             log.debug("key", key);
@@ -787,8 +806,11 @@ define(['N/https', 'N/log', 'N/search', 'N/record', 'N/error'],
                     }
                 }
 
-
-
+                // Forzo lo stato di spedizione a completo
+                objRecord.setValue({
+                    fieldId: "shipstatus",
+                    value: "C" //completo
+                });
 
                 //log.debug("proviamo a salvare")
                 var id = objRecord.save({
